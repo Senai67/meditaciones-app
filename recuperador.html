@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Recuperador de Datos - Meditaciones</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0d1117 0%, #161b22 100%);
+            color: #c9d1d9;
+            padding: 20px;
+            min-height: 100vh;
+        }
+        .container { max-width: 1000px; margin: 0 auto; }
+        h1 { color: #58a6ff; margin-bottom: 30px; text-align: center; }
+        .section {
+            background: #0d1117;
+            border: 1px solid #30363d;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        .section h2 {
+            color: #79c0ff;
+            font-size: 1.2em;
+            margin-bottom: 15px;
+        }
+        .info { background: #0d3c26; border-left: 4px solid #238636; padding: 12px; border-radius: 4px; margin: 10px 0; }
+        .warning { background: #5d2d0d; border-left: 4px solid #d29922; padding: 12px; border-radius: 4px; margin: 10px 0; }
+        .error { background: #3d1f1a; border-left: 4px solid #da3633; padding: 12px; border-radius: 4px; margin: 10px 0; }
+        .step {
+            background: #161b22;
+            border: 1px solid #30363d;
+            border-radius: 6px;
+            padding: 15px;
+            margin: 10px 0;
+        }
+        .step-title {
+            color: #79c0ff;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+        button {
+            padding: 10px 20px;
+            border: 1px solid #30363d;
+            border-radius: 6px;
+            background: #238636;
+            color: white;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s;
+            margin: 5px;
+        }
+        button:hover { background: #2ea043; }
+        button.secondary { background: #1f6feb; }
+        button.secondary:hover { background: #388bfd; }
+        .button-group { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 15px; }
+        .code-box {
+            background: #0d1117;
+            border: 1px solid #30363d;
+            border-radius: 4px;
+            padding: 12px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9em;
+            color: #79c0ff;
+            margin: 10px 0;
+            overflow-x: auto;
+        }
+        .checklist { margin-left: 20px; }
+        .checklist li { margin: 8px 0; }
+        input[type="file"] { padding: 8px; }
+        .result {
+            background: #0d3c26;
+            border: 2px solid #238636;
+            border-radius: 6px;
+            padding: 15px;
+            margin: 15px 0;
+        }
+        .result.error {
+            background: #3d1f1a;
+            border-color: #da3633;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔎 Recuperador de Datos - Diario Espiritual</h1>
+
+        <div class="section warning">
+            <strong>⚠️ Datos no encontrados</strong><br>
+            Los datos no están en el navegador actual. Sigue estos pasos para recuperarlos.
+        </div>
+
+        <!-- PASO 1 -->
+        <div class="section">
+            <h2>Paso 1️⃣: Verificar otros navegadores</h2>
+            <div class="step">
+                <div class="step-title">🌐 Intenta abrir la app en otros navegadores:</div>
+                <ol class="checklist">
+                    <li><strong>Google Chrome</strong> → <a href="http://127.0.0.1:5500/meditacionesAPP.html" target="_blank">Abre aquí</a></li>
+                    <li><strong>Mozilla Firefox</strong> → <a href="http://127.0.0.1:5500/meditacionesAPP.html" target="_blank">Abre aquí</a></li>
+                    <li><strong>Microsoft Edge</strong> → <a href="http://127.0.0.1:5500/meditacionesAPP.html" target="_blank">Abre aquí</a></li>
+                </ol>
+                <div class="info">
+                    💡 <strong>Nota:</strong> Cada navegador tiene su propio localStorage. Si usabas Chrome antes, tus datos están en Chrome.
+                </div>
+            </div>
+        </div>
+
+        <!-- PASO 2 -->
+        <div class="section">
+            <h2>Paso 2️⃣: Buscar archivos exportados</h2>
+            <div class="step">
+                <div class="step-title">📁 Busca en tu carpeta de Descargas:</div>
+                <p style="margin-bottom: 10px;">Abre: <code style="background: #161b22; padding: 2px 6px; border-radius: 3px;">C:\Users\José Manuel\Downloads</code></p>
+                <p style="margin-bottom: 15px;">Busca archivos con nombres como:</p>
+                <ul class="checklist">
+                    <li><code>diario-</code> (cualquier fecha)</li>
+                    <li><code>.json</code></li>
+                    <li><code>.txt</code> o <code>.csv</code></li>
+                </ul>
+                <div class="info">
+                    💾 Si encuentras alguno de estos archivos, puedes importarlo abajo.
+                </div>
+            </div>
+        </div>
+
+        <!-- PASO 3 -->
+        <div class="section">
+            <h2>Paso 3️⃣: Importar datos exportados</h2>
+            <div class="step">
+                <div class="step-title">📤 Si tienes un archivo JSON guardado:</div>
+                <input type="file" id="import-file" accept=".json,.txt,.csv" />
+                <button onclick="previewFile()">👀 Ver previsualizador</button>
+                <button class="secondary" onclick="importFile()">📤 Importar este archivo</button>
+                <div id="import-result"></div>
+            </div>
+        </div>
+
+        <!-- PASO 4 -->
+        <div class="section">
+            <h2>Paso 4️⃣: Sincronizar con Firebase</h2>
+            <div class="step">
+                <div class="step-title">☁️ Si tus datos están en Firebase:</div>
+                <p style="margin-bottom: 10px;">Si guardaste datos en la nube, puedes recuperarlos iniciando sesión:</p>
+                <button onclick="goToApp()" class="secondary">🔑 Ir a la App e Iniciar Sesión</button>
+                <div class="info">
+                    Abre la app principal y haz login con tu email/contraseña o Google.
+                </div>
+            </div>
+        </div>
+
+        <!-- OPCIONES DE RECUPERACIÓN -->
+        <div class="section">
+            <h2>🆘 Si nada funciona...</h2>
+            <div class="step">
+                <div class="step-title">Opciones de última instancia:</div>
+                <ol class="checklist">
+                    <li><strong>Busca en el Explorador de Windows:</strong>
+                        <div class="code-box">C:\Users\José Manuel\Downloads\diario*.json</div>
+                    </li>
+                    <li><strong>Busca en el Escritorio:</strong>
+                        <div class="code-box">C:\Users\José Manuel\Desktop\diario*.json</div>
+                    </li>
+                    <li><strong>Busca en Documentos:</strong>
+                        <div class="code-box">C:\Users\José Manuel\Documents\diario*.json</div>
+                    </li>
+                    <li><strong>Verifica la papelera:</strong> Si eliminaste accidentalmente algún archivo.
+                    </li>
+                </ol>
+            </div>
+        </div>
+
+        <!-- VERIFICADOR DE DEVTOOLS -->
+        <div class="section">
+            <h2>🔬 Búsqueda avanzada en DevTools</h2>
+            <div class="step">
+                <div class="step-title">Para expertos (opcional):</div>
+                <ol class="checklist">
+                    <li>Abre DevTools: <strong>F12</strong></li>
+                    <li>Ve a pestaña: <strong>Application</strong></li>
+                    <li>Click en: <strong>Local Storage</strong></li>
+                    <li>Busca: <strong>meditation_entries</strong></li>
+                </ol>
+                <div class="warning">
+                    Si ves algo ahí, tus datos no se han perdido, están simplemente en otro navegador.
+                </div>
+            </div>
+        </div>
+
+        <!-- ÚLTIMO RECURSO -->
+        <div class="section">
+            <h2>💪 Plan B: Empezar de nuevo con seguridad</h2>
+            <div class="step">
+                <p>Si los datos se perdieron completamente, vamos a asegurarnos de que no vuelva a pasar:</p>
+                <button class="secondary" onclick="goToApp()">✅ Ir a la App Principal</button>
+                <p style="margin-top: 15px; font-size: 0.9em;">
+                    Desde ahora, cada meditación que grabes se guardará en:
+                </p>
+                <ul class="checklist">
+                    <li>✅ localStorage (este navegador)</li>
+                    <li>☁️ Firebase (si inicias sesión)</li>
+                    <li>📥 Respaldos descargables (desde Exportar)</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function previewFile() {
+            const file = document.getElementById('import-file').files[0];
+            if (!file) {
+                alert('Selecciona un archivo primero');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const content = e.target.result;
+                    const data = JSON.parse(content);
+                    if (Array.isArray(data)) {
+                        alert(`📄 Archivo válido: ${data.length} meditaciones encontradas\n\nPrimera entrada:\n"${data[0].text.substring(0, 100)}..."`);
+                    }
+                } catch {
+                    alert('❌ Archivo no válido (no es JSON válido)');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function importFile() {
+            const file = document.getElementById('import-file').files[0];
+            if (!file) {
+                alert('Selecciona un archivo');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    if (Array.isArray(data)) {
+                        localStorage.setItem('meditation_entries', JSON.stringify(data));
+                        const resultDiv = document.getElementById('import-result');
+                        resultDiv.innerHTML = `
+                            <div class="result">
+                                <strong>✅ ¡Éxito!</strong><br>
+                                ${data.length} meditaciones importadas correctamente.<br><br>
+                                <button class="secondary" onclick="goToApp()">🚀 Ir a la App para ver tus datos</button>
+                            </div>
+                        `;
+                    }
+                } catch (error) {
+                    const resultDiv = document.getElementById('import-result');
+                    resultDiv.innerHTML = `<div class="result error"><strong>❌ Error:</strong> ${error.message}</div>`;
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function goToApp() {
+            window.location.href = 'meditacionesAPP.html';
+        }
+    </script>
+</body>
+</html>

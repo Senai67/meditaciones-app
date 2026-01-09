@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Diario Espiritual - Meditación con Voz</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore-compat.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .meditation-bg { background-color: #0d1117; }
+        .main-button { transition: all 0.3s ease; box-shadow: 0 0 30px rgba(100, 255, 218, 0.5); }
+        .recording-pulse { animation: pulse 1.5s infinite; }
+        @keyframes pulse {
+            0% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.05); opacity: 0.7; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-fade-in { animation: fadeIn 0.5s ease-out; }
+        .animate-fade-in-up { animation: fadeInUp 0.5s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes fadeInUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body class="meditation-bg min-h-screen text-gray-100 p-4 md:p-8 pb-20">
+    <div id="app" class="max-w-xl mx-auto space-y-6">
+        <header class="text-center pt-4 pb-2">
+            <h1 class="text-3xl font-bold text-teal-400">Diario Espiritual 🧘</h1>
+            <p class="text-xs text-gray-400 mt-1">Sincronización en la Nube con Firebase</p>
+            <div id="auth-status" class="mt-2 flex items-center justify-center space-x-2">
+                <span id="user-info" class="text-xs text-gray-400">No conectado</span>
+                <button id="logout-btn" class="text-xs px-2 py-1 bg-red-600 hover:bg-red-700 rounded text-white transition-colors hidden" onclick="logoutUser()">Cerrar Sesión</button>
+            </div>
+        </header>
+
+        <form id="auth-form" class="space-y-4" data-action="login">
+            <input type="email" name="email" placeholder="Correo electrónico" required class="w-full p-2 border border-gray-700 rounded-lg">
+            <input type="password" name="password" placeholder="Contraseña" required class="w-full p-2 border border-gray-700 rounded-lg">
+            <button type="submit" class="w-full py-2 bg-blue-600 text-white rounded-lg">Iniciar Sesión</button>
+            <p class="text-sm text-gray-400 text-center">¿No tienes cuenta? <a href="#" onclick="document.getElementById('auth-form').dataset.action='register'; this.closest('form').querySelector('button').textContent='Registrarse';">Regístrate aquí</a></p>
+        </form>
+
+        <button onclick="continueWithoutLogin()" class="w-full py-2 bg-teal-600 text-white rounded-lg font-bold hover:bg-teal-700 transition-colors mt-4">
+            📱 Continuar sin conectar (Modo Local)
+        </button>
+
+        <div class="space-y-4">
+            <button onclick="loginWithGoogle()" class="w-full py-2 bg-red-600 text-white rounded-lg flex items-center justify-center">
+                <svg class="w-5 h-5 mr-2" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M21.35 11.1h-9.17v2.92h5.9c-.26 1.5-1.06 2.77-2.26 3.62v3.01h3.65c2.14-1.97 3.38-4.87 3.38-8.18 0-.68-.07-1.34-.2-1.97z" fill="#4285F4"/>
+                    <path d="M12.18 22c2.97 0 5.47-1.01 7.29-2.73l-3.65-3.01c-1.01.68-2.3 1.09-3.64 1.09-2.8 0-5.17-1.89-6.02-4.43H2.35v2.78C4.16 19.87 7.82 22 12.18 22z" fill="#34A853"/>
+                    <path d="M6.16 13.92c-.24-.68-.38-1.41-.38-2.17s.14-1.49.38-2.17V6.8H2.35C1.49 8.37 1 10.13 1 12c0 1.87.49 3.63 1.35 5.2l3.81-3.28z" fill="#FBBC05"/>
+                    <path d="M12.18 4.91c1.61 0 3.06.55 4.2 1.63l3.15-3.15C17.63 1.35 14.97 0 12.18 0 7.82 0 4.16 2.13 2.35 5.8l3.81 3.28c.85-2.54 3.22-4.43 6.02-4.43z" fill="#EA4335"/>
+                </svg>
+                Iniciar sesión con Google
+            </button>
+        </div>
+
+        <nav class="flex justify-center space-x-4 p-3 bg-[#171f29] rounded-xl shadow-lg sticky top-2 z-50">
+            <button id="nav-home" class="p-2 rounded-lg transition-colors bg-teal-600 text-white font-medium flex items-center justify-center flex-1">
+                <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path></svg>
+                Grabar
+            </button>
+            <button id="nav-archive" class="p-2 rounded-lg transition-colors text-gray-400 hover:bg-gray-700 flex items-center justify-center flex-1">
+                <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 12h14M5 16h14M3 20h18a2 2 0 002-2V6a2 2 0 00-2-2H3a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                Historial
+            </button>
+            <button id="nav-export" class="p-2 rounded-lg transition-colors text-gray-400 hover:bg-gray-700 flex items-center justify-center flex-1">
+                <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                Exportar
+            </button>
+        </nav>
+
+        <main id="content-container" class="mt-6"></main>
+        <div id="message-container" class="fixed bottom-0 left-0 right-0 p-4 pointer-events-none z-50"></div>
+    </div>
+
+    <script>
+        // Declarar variables globales
+        let auth;
+        let db;
+        let currentUser = null;
+        let allEntries = [];
+        let currentView = 'home';
+        let currentFilter = 'all';
+        let recognition = null;
+        let isRecording = false;
+        let useLocalStorage = false; // Flag para usar almacenamiento local si Firebase falla
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const firebaseConfig = {
+                apiKey: "AIzaSyBF2S5onn8TIZLcsfyvFRvA6L8Lt0wzHG4",
+                authDomain: "diario-espiritual-39fd6.firebaseapp.com",
+                projectId: "diario-espiritual-39fd6",
+                storageBucket: "diario-espiritual-39fd6.firebasestorage.app",
+                messagingSenderId: "697419456082",
+                appId: "1:697419456082:web:fa2c71968b89c2d57cc98b"
+            };
+
+            firebase.initializeApp(firebaseConfig);
+            auth = firebase.auth();
+            db = firebase.firestore();
+
+            console.log('Firebase inicializado correctamente');
+
+            // Intentar cargar datos locales primero como respaldo
+            loadEntriesFromLocalStorage();
+
+            // Manejar el estado de autenticación
+            auth.onAuthStateChanged(user => {
+                if (user) {
+                    currentUser = user;
+                    useLocalStorage = false;
+                    updateAuthUI(true);
+                    loadEntriesFromFirestore();
+                    initApp(); // ← iniciamos la app cuando hay usuario
+                } else {
+                    // Si no hay usuario, usar localStorage automáticamente
+                    currentUser = null;
+                    useLocalStorage = true;
+                    const hasLocalData = localStorage.getItem('meditation_entries');
+                    
+                    if (hasLocalData) {
+                        // Si hay datos locales, mostrar la app sin pedir login
+                        updateAuthUI(true);
+                        loadEntriesFromLocalStorage();
+                        initApp();
+                    } else {
+                        // Si no hay datos locales, mostrar opciones de login
+                        updateAuthUI(false);
+                    }
+                }
+            });
+
+            // Escuchar errores de Firebase
+            db.enableNetwork().catch(error => {
+                console.warn('No hay conexión con Firebase:', error);
+                useLocalStorage = true;
+                displayMessage('⚠️ Usando almacenamiento local (sin conexión)', 'warning');
+            });
+        });
+
+        // ====================== AUTENTICACIÓN ANÓNIMA (opcional, no se llama auto) ======================
+        function loginAnonymously() {
+            auth.signInAnonymously().then(() => {
+                console.log('Autenticado anónimamente');
+            }).catch(error => {
+                console.error('Error:', error);
+                displayMessage('Error al conectar con Firebase', 'error');
+            });
+        }
+
+        // ====================== CONTINUAR SIN CONECTAR ======================
+        function continueWithoutLogin() {
+            currentUser = { isAnonymous: true, uid: 'local_' + Date.now() };
+            useLocalStorage = true;
+            updateAuthUI(true);
+            loadEntriesFromLocalStorage();
+            initApp();
+            displayMessage('Modo local - Datos guardados en este navegador', 'success');
+        }
+
+        // ====================== FUNCIONES DE AUTENTICACIÓN ======================
+        function registerUser(email, password) {
+            auth.createUserWithEmailAndPassword(email, password)
+                .then(userCredential => {
+                    console.log('Usuario registrado:', userCredential.user);
+                    displayMessage('Registro exitoso', 'success');
+                })
+                .catch(error => {
+                    console.error('Error al registrar:', error);
+                    displayMessage('Error al registrar: ' + error.message, 'error');
+                });
+        }
+
+        function loginUser(email, password) {
+            auth.signInWithEmailAndPassword(email, password)
+                .then(userCredential => {
+                    console.log('Inicio de sesión exitoso:', userCredential.user);
+                    displayMessage('Inicio de sesión exitoso', 'success');
+                })
+                .catch(error => {
+                    console.error('Error al iniciar sesión:', error);
+                    displayMessage('Error al iniciar sesión: ' + error.message, 'error');
+                });
+        }
+
+        function logoutUser() {
+            auth.signOut()
+                .then(() => {
+                    console.log('Sesión cerrada');
+                    displayMessage('Sesión cerrada', 'success');
+                })
+                .catch(error => {
+                    console.error('Error al cerrar sesión:', error);
+                    displayMessage('Error al cerrar sesión: ' + error.message, 'error');
+                });
+        }
+
+        // ====================== AUTENTICACIÓN CON GOOGLE ======================
+        function loginWithGoogle() {
+            const provider = new firebase.auth.GoogleAuthProvider();
+            auth.signInWithPopup(provider)
+                .then(result => {
+                    console.log('Inicio de sesión con Google exitoso:', result.user);
+                    displayMessage('Inicio de sesión con Google exitoso', 'success');
+                })
+                .catch(error => {
+                    console.error('Error al iniciar sesión con Google:', error);
+                    displayMessage('Error al iniciar sesión con Google: ' + error.message, 'error');
+                });
+        }
+
+        // ====================== ACTUALIZAR UI ======================
+        function updateAuthUI(isLoggedIn) {
+            const $authForm = document.getElementById('auth-form');
+            const $userInfo = document.getElementById('user-info');
+            const $logoutBtn = document.getElementById('logout-btn');
+            const $navBar = document.querySelector('nav');
+            const $contentContainer = document.getElementById('content-container');
+
+            if (isLoggedIn && currentUser) {
+                $authForm.classList.add('hidden');
+                if (currentUser.isAnonymous) {
+                    $userInfo.textContent = 'Modo Local: Datos guardados en este navegador';
+                } else if (currentUser.email) {
+                    $userInfo.textContent = `Conectado: ${currentUser.email}`;
+                } else {
+                    $userInfo.textContent = 'Conectado';
+                }
+                $logoutBtn.classList.remove('hidden');
+                if ($navBar) $navBar.classList.remove('hidden');
+                if ($contentContainer) $contentContainer.classList.remove('hidden');
+
+                $logoutBtn.onclick = () => {
+                    if (currentUser.isAnonymous || useLocalStorage) {
+                        // En modo local, solo recargar
+                        setTimeout(() => location.reload(), 500);
+                        displayMessage('Sesión cerrada', 'success');
+                    } else {
+                        // En modo Firebase
+                        auth.signOut().then(() => {
+                            displayMessage('Sesión cerrada', 'success');
+                            setTimeout(() => location.reload(), 1000);
+                        });
+                    }
+                };
+            } else {
+                $authForm.classList.remove('hidden');
+                $userInfo.textContent = 'No conectado';
+                $logoutBtn.classList.add('hidden');
+                if ($navBar) $navBar.classList.add('hidden');
+                if ($contentContainer) {
+                    $contentContainer.innerHTML = '<div class="text-center p-8 text-gray-400">Cargando...</div>';
+                }
+            }
+        }
+
+        // ====================== FIRESTORE OPERACIONES ======================
+        function loadEntriesFromFirestore() {
+            if (!currentUser) return;
+
+            db.collection('users').doc(currentUser.uid).collection('entries')
+                .orderBy('timestamp', 'desc')
+                .onSnapshot(snapshot => {
+                    allEntries = [];
+                    snapshot.forEach(doc => {
+                        allEntries.push({
+                            id: doc.id,
+                            ...doc.data(),
+                            timestamp: doc.data().timestamp?.toMillis() || Date.now()
+                        });
+                    });
+
+                    // Guardar en localStorage también como respaldo
+                    saveEntriesToLocalStorage();
+
+                    if (currentView === 'archive') {
+                        renderArchiveList();
+                    }
+                }, error => {
+                    console.error('Error cargando desde Firestore:', error);
+                    useLocalStorage = true;
+                    loadEntriesFromLocalStorage();
+                    displayMessage('⚠️ Usando datos locales guardados', 'warning');
+                });
+        }
+
+        // ====================== FUNCIONES DE ALMACENAMIENTO LOCAL ======================
+        function loadEntriesFromLocalStorage() {
+            try {
+                const stored = localStorage.getItem('meditation_entries');
+                if (stored) {
+                    allEntries = JSON.parse(stored);
+                    console.log(`${allEntries.length} entradas cargadas desde almacenamiento local`);
+                    if (currentView === 'archive') {
+                        renderArchiveList();
+                    }
+                }
+            } catch (error) {
+                console.error('Error cargando del almacenamiento local:', error);
+            }
+        }
+
+        function saveEntriesToLocalStorage() {
+            try {
+                localStorage.setItem('meditation_entries', JSON.stringify(allEntries));
+            } catch (error) {
+                console.error('Error guardando en almacenamiento local:', error);
+            }
+        }
+
+        async function saveEntry(text, type = 'voice') {
+            if (!text.trim()) {
+                displayMessage('No hay texto para guardar', 'error');
+                return false;
+            }
+
+            const now = new Date();
+            const dateStr = now.toLocaleDateString('es-ES');
+            const timeStr = now.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+
+            const newEntry = {
+                id: Date.now().toString() + Math.random().toString(36).substr(2, 9),
+                text: text,
+                type: type,
+                timestamp: now.getTime(),
+                dateStr: dateStr,
+                timeStr: timeStr
+            };
+
+            try {
+                if (currentUser && !useLocalStorage) {
+                    // Guardar en Firestore
+                    await db.collection('users').doc(currentUser.uid).collection('entries').add({
+                        text: text,
+                        type: type,
+                        timestamp: firebase.firestore.FieldValue.serverTimestamp(),
+                        dateStr: dateStr,
+                        timeStr: timeStr
+                    });
+                } else {
+                    // Guardar solo en localStorage
+                    allEntries.unshift(newEntry);
+                    saveEntriesToLocalStorage();
+                }
+                displayMessage('Guardado ✓', 'success');
+                return true;
+            } catch (error) {
+                console.error('Error al guardar:', error);
+                // Si falla Firestore, guardar en localStorage
+                allEntries.unshift(newEntry);
+                saveEntriesToLocalStorage();
+                displayMessage('Guardado localmente ✓', 'success');
+                useLocalStorage = true;
+                return true;
+            }
+        }
+
+        async function updateEntry(id, newText) {
+            try {
+                if (currentUser && !useLocalStorage) {
+                    await db.collection('users').doc(currentUser.uid).collection('entries').doc(id).update({
+                        text: newText
+                    });
+                } else {
+                    const entry = allEntries.find(e => e.id === id);
+                    if (entry) {
+                        entry.text = newText;
+                        saveEntriesToLocalStorage();
+                    }
+                }
+                displayMessage('Actualizado ✓', 'success');
+            } catch (error) {
+                console.error('Error:', error);
+                const entry = allEntries.find(e => e.id === id);
+                if (entry) {
+                    entry.text = newText;
+                    saveEntriesToLocalStorage();
+                    displayMessage('Actualizado localmente ✓', 'success');
+                    useLocalStorage = true;
+                } else {
+                    displayMessage('Error al actualizar', 'error');
+                }
+            }
+        }
+
+        async function deleteEntry(id) {
+            try {
+                if (currentUser && !useLocalStorage) {
+                    await db.collection('users').doc(currentUser.uid).collection('entries').doc(id).delete();
+                } else {
+                    allEntries = allEntries.filter(e => e.id !== id);
+                    saveEntriesToLocalStorage();
+                }
+                displayMessage('Eliminado ✓', 'success');
+            } catch (error) {
+                console.error('Error:', error);
+                allEntries = allEntries.filter(e => e.id !== id);
+                saveEntriesToLocalStorage();
+                displayMessage('Eliminado localmente ✓', 'success');
+                useLocalStorage = true;
+            }
+        }
+
+        // ====================== UTILIDADES ======================
+        function displayMessage(message, type = 'info') {
+            const $msgContainer = document.getElementById('message-container');
+            let color = type === 'success' ? 'bg-green-600' : type === 'error' ? 'bg-red-600' : type === 'warning' ? 'bg-yellow-600' : 'bg-blue-600';
+            const msgDiv = document.createElement('div');
+            msgDiv.className = `p-3 rounded-xl shadow-lg mb-2 text-white font-medium ${color}`;
+            msgDiv.textContent = message;
+            $msgContainer.appendChild(msgDiv);
+            setTimeout(() => msgDiv.remove(), 3000);
+        }
+
+        // ====================== RENDERIZADO ======================
+        function renderView(viewName) {
+            currentView = viewName;
+            const $container = document.getElementById('content-container');
+            $container.innerHTML = '';
+
+            if (viewName === 'home') renderHomeView();
+            else if (viewName === 'archive') renderArchiveView();
+            else if (viewName === 'export') renderExportView();
+
+            updateNavButtons(viewName);
+        }
+
+        function updateNavButtons(active) {
+            const buttons = {
+                'nav-home': active === 'home',
+                'nav-archive': active === 'archive',
+                'nav-export': active === 'export'
+            };
+
+            for (const [btnId, isActive] of Object.entries(buttons)) {
+                const btn = document.getElementById(btnId);
+                if (btn) {
+                    btn.className = isActive
+                        ? 'flex-1 p-2 rounded-lg bg-teal-600 text-white font-medium'
+                        : 'flex-1 p-2 rounded-lg text-gray-400 hover:bg-gray-700';
+                }
+            }
+        }
+
+        function renderHomeView() {
+            const $container = document.getElementById('content-container');
+            $container.innerHTML = `
+                <div class="flex flex-col items-center space-y-8">
+                    <h2 class="text-2xl font-bold text-teal-400">Nueva Entrada</h2>
+
+                    <button id="start-recording" class="w-40 h-40 rounded-full bg-teal-600 flex items-center justify-center text-white text-lg font-bold hover:bg-teal-700 active:scale-95 transition-all">
+                        <svg class="w-12 h-12" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M7 4a3 3 0 016 0v4a3 3 0 11-6 0V4z" clip-rule="evenodd"></path><path d="M4 10a8 8 0 008 8v-2a6 6 0 01-6-6H4z"></path><path d="M12 20a8 8 0 008-8h-2a6 6 0 01-6 6v2z"></path></svg>
+                        <span class="absolute mt-24 text-sm">Pulsar para Hablar</span>
+                    </button>
+
+                    <textarea id="written-reflection" rows="4" class="w-full p-3 bg-[#1e2730] border border-gray-700 rounded-lg text-gray-200 resize-none" placeholder="O escribe aquí tus reflexiones..."></textarea>
+                    
+                    <button id="save-written" class="w-full py-3 bg-blue-600 rounded-lg text-white font-bold hover:bg-blue-700 transition-colors">
+                        Guardar Escrito
+                    </button>
+                </div>
+            `;
+
+            setupRecording();
+            setupWritten();
+        }
+
+        function setupRecording() {
+            const $button = document.getElementById('start-recording');
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            
+            if (!SpeechRecognition) {
+                $button.disabled = true;
+                displayMessage('Navegador no soporta reconocimiento de voz', 'error');
+                return;
+            }
+
+            recognition = new SpeechRecognition();
+            recognition.continuous = true;
+            recognition.lang = 'es-ES';
+            let transcript = '';
+
+            recognition.onstart = () => {
+                isRecording = true;
+                $button.classList.add('bg-red-600');
+                $button.classList.remove('bg-teal-600');
+                transcript = '';
+            };
+
+            recognition.onresult = (event) => {
+                let interim = '';
+                for (let i = event.resultIndex; i < event.results.length; i++) {
+                    const trans = event.results[i][0].transcript;
+                    if (event.results[i].isFinal) {
+                        transcript += trans + ' ';
+                    } else {
+                        interim += trans;
+                    }
+                }
+            };
+
+            recognition.onend = async () => {
+                isRecording = false;
+                $button.classList.remove('bg-red-600');
+                $button.classList.add('bg-teal-600');
+                if (transcript.trim()) {
+                    await saveEntry(transcript.trim(), 'voice');
+                }
+            };
+
+            $button.addEventListener('click', () => {
+                if (isRecording) {
+                    recognition.stop();
+                } else {
+                    recognition.start();
+                }
+            });
+        }
+
+        function setupWritten() {
+            document.getElementById('save-written').addEventListener('click', async () => {
+                const text = document.getElementById('written-reflection').value;
+                if (text.trim()) {
+                    const btn = document.getElementById('save-written');
+                    btn.disabled = true;
+                    await saveEntry(text, 'written');
+                    document.getElementById('written-reflection').value = '';
+                    btn.disabled = false;
+                }
+            });
+        }
+
+        function renderArchiveView() {
+            const $container = document.getElementById('content-container');
+            $container.innerHTML = `
+                <div class="space-y-4">
+                    <div class="flex justify-between items-center pb-2">
+                        <h2 class="text-2xl font-bold text-teal-400">Historial</h2>
+                        <span id="total-count" class="bg-gray-700 px-2 py-1 rounded text-xs">Total: 0</span>
+                    </div>
+                    
+                    <select id="filter-date" class="w-full p-2 bg-[#1e2730] border border-gray-700 rounded-lg text-gray-200">
+                        <option value="all">Ver Todo</option>
+                        <option value="today">Hoy</option>
+                        <option value="last7">Últimos 7 Días</option>
+                        <option value="last30">Últimos 30 Días</option>
+                    </select>
+
+                    <div id="entry-list" class="space-y-4"></div>
+                </div>
+            `;
+
+            document.getElementById('filter-date').addEventListener('change', (e) => {
+                currentFilter = e.target.value;
+                renderArchiveList();
+            });
+
+            renderArchiveList();
+        }
+
+        function renderArchiveList() {
+            const $entryList = document.getElementById('entry-list');
+            const $totalCount = document.getElementById('total-count');
+
+            const now = new Date();
+            let startDate = 0;
+
+            switch (currentFilter) {
+                case 'today':
+                    startDate = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+                    break;
+                case 'last7':
+                    startDate = now.getTime() - 7 * 24 * 60 * 60 * 1000;
+                    break;
+                case 'last30':
+                    startDate = now.getTime() - 30 * 24 * 60 * 60 * 1000;
+                    break;
+            }
+
+            const filtered = allEntries.filter(e => e.timestamp >= startDate);
+            $totalCount.textContent = `Total: ${filtered.length}`;
+            $entryList.innerHTML = '';
+
+            if (filtered.length === 0) {
+                $entryList.innerHTML = '<p class="text-center text-gray-400 py-8">No hay entradas</p>';
+                return;
+            }
+
+            filtered.forEach(entry => {
+                const $entry = document.createElement('div');
+                $entry.className = `bg-[#1e2730] p-4 rounded-xl shadow-lg ${entry.type === 'voice' ? 'border-l-4 border-l-teal-500' : 'border-l-4 border-l-yellow-500'} space-y-2`;
+                $entry.innerHTML = `
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-sm text-gray-400">${entry.dateStr} ${entry.timeStr}</p>
+                            <p class="text-xs text-gray-500">${entry.type === 'voice' ? '🎤 Voz' : '📝 Escrito'}</p>
+                        </div>
+                        <div class="flex space-x-2">
+                            <button class="edit-btn text-blue-400 text-xs px-2 py-1 rounded bg-[#0d1117]" data-id="${entry.id}">Editar</button>
+                            <button class="delete-btn text-red-400 text-xs px-2 py-1 rounded bg-[#0d1117]" data-id="${entry.id}">X</button>
+                        </div>
+                    </div>
+                    <textarea class="w-full p-2 bg-[#0d1117] border border-transparent rounded text-gray-300 text-sm resize-none" rows="3" data-id="${entry.id}">${entry.text}</textarea>
+                `;
+                $entryList.appendChild($entry);
+            });
+
+            $entryList.querySelectorAll('.edit-btn').forEach(btn => {
+                btn.addEventListener('click', async (e) => {
+                    const id = e.target.dataset.id;
+                    const $textarea = $entryList.querySelector(`textarea[data-id="${id}"]`);
+                    const newText = $textarea.value;
+                    e.target.textContent = '...';
+                    await updateEntry(id, newText);
+                    e.target.textContent = 'Editar';
+                });
+            });
+
+            $entryList.querySelectorAll('.delete-btn').forEach(btn => {
+                btn.addEventListener('click', async (e) => {
+                    const id = e.target.dataset.id;
+                    if (confirm('¿Eliminar esta entrada?')) {
+                        await deleteEntry(id);
+                    }
+                });
+            });
+        }
+
+        function renderExportView() {
+            const $container = document.getElementById('content-container');
+            $container.innerHTML = `
+                <div class="space-y-4">
+                    <h2 class="text-2xl font-bold text-teal-400 pb-2">Exportar Datos</h2>
+                    
+                    <button id="export-json-btn" class="w-full py-3 bg-blue-600 rounded-lg text-white font-bold hover:bg-blue-700">
+                        📥 Descargar JSON
+                    </button>
+                    
+                    <button id="export-txt-btn" class="w-full py-3 bg-green-600 rounded-lg text-white font-bold hover:bg-green-700">
+                        📄 Descargar TXT
+                    </button>
+                    
+                    <button id="export-csv-btn" class="w-full py-3 bg-yellow-600 rounded-lg text-white font-bold hover:bg-yellow-700">
+                        📊 Descargar CSV
+                    </button>
+
+                    <div class="border-t border-gray-700 pt-4 mt-4">
+                        <h3 class="text-lg font-bold text-yellow-400 mb-2">Importar Datos</h3>
+                        <input type="file" id="import-file" accept=".json" class="w-full p-2 bg-[#1e2730] border border-gray-700 rounded text-gray-200 text-sm mb-2" />
+                        <button id="import-btn" class="w-full py-2 bg-purple-600 rounded-lg text-white font-bold hover:bg-purple-700">Importar</button>
+                    </div>
+                </div>
+            `;
+
+            document.getElementById('export-json-btn').addEventListener('click', exportJSON);
+            document.getElementById('export-txt-btn').addEventListener('click', exportTXT);
+            document.getElementById('export-csv-btn').addEventListener('click', exportCSV);
+            document.getElementById('import-btn').addEventListener('click', importFile);
+        }
+
+        function exportJSON() {
+            const data = JSON.stringify(allEntries, null, 2);
+            downloadFile(data, `diario-${Date.now()}.json`, 'application/json');
+            displayMessage('JSON exportado ✓', 'success');
+        }
+
+        function exportTXT() {
+            let txt = 'DIARIO ESPIRITUAL\n' + '='.repeat(40) + '\n\n';
+            allEntries.forEach((e, i) => {
+                txt += `--- Entrada ${i + 1} ---\n`;
+                txt += `Fecha: ${e.dateStr} ${e.timeStr}\n`;
+                txt += `Tipo: ${e.type === 'voice' ? 'Voz' : 'Escrito'}\n\n`;
+                txt += e.text + '\n\n';
+            });
+            downloadFile(txt, `diario-${Date.now()}.txt`, 'text/plain');
+            displayMessage('TXT exportado ✓', 'success');
+        }
+
+        function exportCSV() {
+            let csv = 'Fecha,Hora,Tipo,Texto\n';
+            allEntries.forEach(e => {
+                const text = e.text.replace(/"/g, '""');
+                csv += `"${e.dateStr}","${e.timeStr}","${e.type}","${text}"\n`;
+            });
+            downloadFile(csv, `diario-${Date.now()}.csv`, 'text/csv');
+            displayMessage('CSV exportado ✓', 'success');
+        }
+
+        function downloadFile(content, filename, type) {
+            const blob = new Blob([content], { type });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function importFile() {
+            const file = document.getElementById('import-file').files[0];
+            if (!file) {
+                displayMessage('Selecciona un archivo', 'error');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = async (e) => {
+                try {
+                    const imported = JSON.parse(e.target.result);
+                    if (Array.isArray(imported)) {
+                        for (const entry of imported) {
+                            await saveEntry(entry.text, entry.type || 'written');
+                        }
+                        displayMessage(`${imported.length} entradas importadas ✓`, 'success');
+                        setTimeout(() => renderView('archive'), 1000);
+                    }
+                } catch (err) {
+                    displayMessage('Error al importar', 'error');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function initApp() {
+            if (!currentUser) return;
+
+            document.getElementById('nav-home').addEventListener('click', () => renderView('home'));
+            document.getElementById('nav-archive').addEventListener('click', () => renderView('archive'));
+            document.getElementById('nav-export').addEventListener('click', () => renderView('export'));
+
+            // Auto-exportar datos semanalmente como respaldo
+            autoExportDataWeekly();
+
+            renderView('home');
+        }
+
+        // ====================== AUTO-EXPORTAR RESPALDO ======================
+        function autoExportDataWeekly() {
+            const lastExport = localStorage.getItem('last_auto_export');
+            const now = Date.now();
+            const oneWeek = 7 * 24 * 60 * 60 * 1000;
+
+            if (!lastExport || (now - parseInt(lastExport)) > oneWeek) {
+                // Auto-exportar cada semana
+                setTimeout(() => {
+                    if (allEntries.length > 0) {
+                        const data = JSON.stringify(allEntries, null, 2);
+                        const blob = new Blob([data], { type: 'application/json' });
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.download = `backup-auto-${Date.now()}.json`;
+                        // No click, solo preparar para caso de emergencia
+                        URL.revokeObjectURL(url);
+                        localStorage.setItem('last_auto_export', now.toString());
+                        console.log('Respaldo automático preparado');
+                    }
+                }, 1000);
+            }
+        }
+
+        // ====================== FORMULARIO DE AUTENTICACIÓN ======================
+        document.addEventListener('submit', event => {
+            event.preventDefault();
+
+            const form = event.target;
+            if (form.id === 'auth-form') {
+                const email = form.email.value;
+                const password = form.password.value;
+
+                if (form.dataset.action === 'register') {
+                    registerUser(email, password);
+                } else if (form.dataset.action === 'login') {
+                    loginUser(email, password);
+                }
+            }
+        });
+    </script>
+</body>
+</html>

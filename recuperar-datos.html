@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Recuperar Meditaciones Antiguas</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { background: #0d1117; color: #c9d1d9; }
+        .section { background: #161b22; border: 1px solid #30363d; padding: 20px; margin: 15px 0; border-radius: 8px; }
+        button { padding: 10px 15px; background: #238636; color: white; border: none; border-radius: 6px; cursor: pointer; margin: 5px 0; }
+        button:hover { background: #2ea043; }
+        .success { background: #0d3c26; border-left: 4px solid #238636; padding: 15px; margin: 15px 0; border-radius: 4px; }
+        .info { background: #0d3c26; border-left: 4px solid #238636; padding: 10px; margin: 10px 0; }
+        input[type="file"] { padding: 8px; margin: 10px 0; }
+        .code-box { background: #0d1117; padding: 10px; border-radius: 4px; font-family: monospace; margin: 10px 0; }
+    </style>
+</head>
+<body class="p-8">
+    <div class="max-w-2xl mx-auto">
+        <h1 class="text-3xl font-bold text-teal-400 mb-8">🔍 Recuperar Meditaciones Antiguas</h1>
+
+        <!-- OPCIÓN 1: Importar JSON -->
+        <div class="section">
+            <h2 class="text-xl font-bold text-teal-400 mb-4">📤 Opción 1: Importar archivo JSON</h2>
+            <p class="mb-4">Si descargaste un archivo JSON anteriormente, puedes importarlo aquí:</p>
+            <input type="file" id="import-file" accept=".json" />
+            <button onclick="importJSON()">📥 Importar JSON</button>
+            <div id="import-result"></div>
+        </div>
+
+        <!-- OPCIÓN 2: Buscar archivos en sistema -->
+        <div class="section">
+            <h2 class="text-xl font-bold text-teal-400 mb-4">🔎 Opción 2: Buscar archivos en tu computadora</h2>
+            <p class="mb-4">Busca manualmente en estas ubicaciones:</p>
+            <div class="code-box">📁 C:\Users\José Manuel\Downloads</div>
+            <div class="code-box">📁 C:\Users\José Manuel\Desktop</div>
+            <div class="code-box">📁 C:\Users\José Manuel\Documents</div>
+            <p class="text-sm mt-4">Busca archivos con nombres como: <strong>diario-1234567890.json</strong></p>
+            <button onclick="openFolder('downloads')">📂 Abrir Descargas</button>
+            <button onclick="openFolder('desktop')">📂 Abrir Escritorio</button>
+        </div>
+
+        <!-- OPCIÓN 3: Crear meditaciones de ejemplo -->
+        <div class="section">
+            <h2 class="text-xl font-bold text-teal-400 mb-4">✨ Opción 3: Crear meditaciones de ejemplo</h2>
+            <p class="mb-4">Si no encuentras los archivos antiguos, puedes comenzar de nuevo con ejemplos:</p>
+            <button onclick="createExampleData()">📋 Crear datos de ejemplo</button>
+            <div id="example-result"></div>
+        </div>
+
+        <!-- OPCIÓN 4: Instrucciones avanzadas -->
+        <div class="section">
+            <h2 class="text-xl font-bold text-teal-400 mb-4">🛠️ Opción 4: Búsqueda avanzada</h2>
+            <p class="mb-4">Si tienes habilidades técnicas, puedes buscar en el Registro de Windows:</p>
+            <div class="info">
+                <strong>Paso 1:</strong> Presiona Win + R<br>
+                <strong>Paso 2:</strong> Escribe: <code style="background: #0d1117; padding: 2px 6px;">regedit</code><br>
+                <strong>Paso 3:</strong> Busca: meditation_entries<br>
+            </div>
+        </div>
+
+        <!-- INSTRUCCIONES FINALES -->
+        <div class="section success">
+            <h2 class="text-lg font-bold text-teal-400 mb-3">✅ Próximos pasos</h2>
+            <ol class="space-y-2">
+                <li>1️⃣ Intenta importar un archivo JSON si lo encuentras</li>
+                <li>2️⃣ Si no hay archivos, crea datos de ejemplo</li>
+                <li>3️⃣ Desde ahora, exporta tus datos cada semana</li>
+                <li>4️⃣ Guarda los backups en Google Drive o Dropbox</li>
+            </ol>
+        </div>
+
+        <div class="text-center mt-8">
+            <button onclick="goToApp()" style="background: #1f6feb; padding: 15px 30px; font-size: 1.1em;">🚀 Volver a la App Principal</button>
+        </div>
+    </div>
+
+    <script>
+        function importJSON() {
+            const file = document.getElementById('import-file').files[0];
+            if (!file) {
+                alert('Selecciona un archivo primero');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    if (Array.isArray(data) && data.length > 0) {
+                        localStorage.setItem('meditation_entries', JSON.stringify(data));
+                        document.getElementById('import-result').innerHTML = `
+                            <div class="success">
+                                <strong>✅ ¡Éxito!</strong><br>
+                                Se importaron <strong>${data.length}</strong> meditaciones.<br>
+                                <button onclick="goToApp()" style="background: #238636; margin-top: 10px;">🎉 Ver mis meditaciones</button>
+                            </div>
+                        `;
+                    } else {
+                        alert('El archivo no contiene meditaciones válidas');
+                    }
+                } catch (error) {
+                    document.getElementById('import-result').innerHTML = `
+                        <div style="background: #3d1f1a; border-left: 4px solid #da3633; padding: 10px; margin-top: 10px;">
+                            ❌ Error: ${error.message}
+                        </div>
+                    `;
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function createExampleData() {
+            const examples = [
+                {
+                    id: "1",
+                    text: "Hoy he sentido paz interior durante mi meditación. El silencio fue mi mejor compañero.",
+                    type: "written",
+                    timestamp: Date.now() - 86400000 * 5,
+                    dateStr: "2 de enero de 2026",
+                    timeStr: "09:30"
+                },
+                {
+                    id: "2",
+                    text: "La respiración profunda me ayudó a conectar con mi propósito. Siento energía renovada.",
+                    type: "voice",
+                    timestamp: Date.now() - 86400000 * 3,
+                    dateStr: "4 de enero de 2026",
+                    timeStr: "18:45"
+                },
+                {
+                    id: "3",
+                    text: "Meditación guiada de 20 minutos. Muy relajante. Recomiendo practicar diariamente para obtener mejores resultados.",
+                    type: "written",
+                    timestamp: Date.now() - 86400000 * 1,
+                    dateStr: "6 de enero de 2026",
+                    timeStr: "07:00"
+                }
+            ];
+
+            localStorage.setItem('meditation_entries', JSON.stringify(examples));
+            document.getElementById('example-result').innerHTML = `
+                <div class="success">
+                    <strong>✅ Datos de ejemplo creados</strong><br>
+                    Se crearon 3 meditaciones de ejemplo.<br>
+                    <button onclick="goToApp()" style="background: #238636; margin-top: 10px;">👉 Ver las meditaciones</button>
+                </div>
+            `;
+        }
+
+        function openFolder(folder) {
+            const paths = {
+                downloads: 'C:\\Users\\José Manuel\\Downloads',
+                desktop: 'C:\\Users\\José Manuel\\Desktop',
+                documents: 'C:\\Users\\José Manuel\\Documents'
+            };
+            
+            alert(`Abre el Explorador de Windows y navega a:\n\n${paths[folder]}\n\nBusca archivos con nombres: diario-*.json`);
+        }
+
+        function goToApp() {
+            window.location.href = 'meditacionesAPP.html';
+        }
+    </script>
+</body>
+</html>

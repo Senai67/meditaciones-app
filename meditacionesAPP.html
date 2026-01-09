@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Diario Espiritual - Meditación con Voz</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .meditation-bg { background-color: #0d1117; }
+    </style>
+</head>
+<body class="meditation-bg min-h-screen text-gray-100 p-4 md:p-8 pb-20">
+    <div id="app" class="max-w-xl mx-auto space-y-6">
+        <header class="text-center pt-4 pb-2">
+            <h1 class="text-3xl font-bold text-teal-400">Diario Espiritual 🧘</h1>
+            <p class="text-xs text-gray-400 mt-1">Modo Local - Datos en tu navegador</p>
+            <div id="auth-status" class="mt-2 flex items-center justify-center space-x-2">
+                <span id="user-info" class="text-xs text-gray-400">Cargando...</span>
+            </div>
+        </header>
+
+        <nav class="flex justify-center space-x-4 p-3 bg-[#171f29] rounded-xl shadow-lg sticky top-2 z-50">
+            <button id="nav-home" class="p-2 rounded-lg transition-colors bg-teal-600 text-white font-medium flex items-center justify-center flex-1">
+                🎤 Grabar
+            </button>
+            <button id="nav-archive" class="p-2 rounded-lg transition-colors text-gray-400 hover:bg-gray-700 flex items-center justify-center flex-1">
+                📝 Historial
+            </button>
+            <button id="nav-export" class="p-2 rounded-lg transition-colors text-gray-400 hover:bg-gray-700 flex items-center justify-center flex-1">
+                📥 Exportar
+            </button>
+        </nav>
+
+        <main id="content-container" class="mt-6"></main>
+        <div id="message-container" class="fixed bottom-0 left-0 right-0 p-4 pointer-events-none z-50"></div>
+    </div>
+
+    <script>
+        let allEntries = [];
+        let currentView = 'home';
+        let recognition = null;
+        let isRecording = false;
+
+        // Cargar datos al iniciar
+        window.addEventListener('DOMContentLoaded', () => {
+            console.log('App iniciada');
+            loadEntries();
+            updateUI();
+            setupNavigation();
+            renderView('home');
+            showMessage('✅ App cargada en Modo Local', 'success');
+        });
+
+        // Cargar entradas desde localStorage
+        function loadEntries() {
+            try {
+                const data = localStorage.getItem('meditation_entries');
+                allEntries = data ? JSON.parse(data) : [];
+                console.log(`Entradas cargadas: ${allEntries.length}`);
+            } catch (e) {
+                console.error('Error al cargar:', e);
+                allEntries = [];
+            }
+        }
+
+        // Guardar entradas a localStorage
+        function saveEntries() {
+            localStorage.setItem('meditation_entries', JSON.stringify(allEntries));
+        }
+
+        // UI
+        function updateUI() {
+            const info = document.getElementById('user-info');
+            info.textContent = `✅ ${allEntries.length} meditaciones guardadas`;
+        }
+
+        // Navegación
+        function setupNavigation() {
+            document.getElementById('nav-home').addEventListener('click', () => renderView('home'));
+            document.getElementById('nav-archive').addEventListener('click', () => renderView('archive'));
+            document.getElementById('nav-export').addEventListener('click', () => renderView('export'));
+        }
+
+        // Renderizar vistas
+        function renderView(view) {
+            currentView = view;
+            const container = document.getElementById('content-container');
+            container.innerHTML = '';
+
+            if (view === 'home') renderHome();
+            else if (view === 'archive') renderArchive();
+            else if (view === 'export') renderExport();
+
+            updateNavButtons(view);
+        }
+
+        function updateNavButtons(active) {
+            document.getElementById('nav-home').className = active === 'home' 
+                ? 'p-2 rounded-lg bg-teal-600 text-white font-medium flex items-center justify-center flex-1'
+                : 'p-2 rounded-lg text-gray-400 hover:bg-gray-700 flex items-center justify-center flex-1';
+            document.getElementById('nav-archive').className = active === 'archive'
+                ? 'p-2 rounded-lg bg-teal-600 text-white font-medium flex items-center justify-center flex-1'
+                : 'p-2 rounded-lg text-gray-400 hover:bg-gray-700 flex items-center justify-center flex-1';
+            document.getElementById('nav-export').className = active === 'export'
+                ? 'p-2 rounded-lg bg-teal-600 text-white font-medium flex items-center justify-center flex-1'
+                : 'p-2 rounded-lg text-gray-400 hover:bg-gray-700 flex items-center justify-center flex-1';
+        }
+
+        // Vista: Grabar
+        function renderHome() {
+            const container = document.getElementById('content-container');
+            container.innerHTML = `
+                <div class="flex flex-col items-center space-y-8">
+                    <h2 class="text-2xl font-bold text-teal-400">Nueva Entrada</h2>
+
+                    <button id="start-recording" class="w-40 h-40 rounded-full bg-teal-600 flex items-center justify-center text-white text-lg font-bold hover:bg-teal-700 active:scale-95 transition-all">
+                        <svg class="w-12 h-12" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M7 4a3 3 0 016 0v4a3 3 0 11-6 0V4z" clip-rule="evenodd"></path></svg>
+                        <span class="absolute mt-24 text-sm">Pulsar para Hablar</span>
+                    </button>
+
+                    <textarea id="written-reflection" rows="4" class="w-full p-3 bg-[#1e2730] border border-gray-700 rounded-lg text-gray-200 resize-none" placeholder="O escribe aquí tus reflexiones..."></textarea>
+                    
+                    <button id="save-written" class="w-full py-3 bg-blue-600 rounded-lg text-white font-bold hover:bg-blue-700 transition-colors">
+                        Guardar Escrito
+                    </button>
+                </div>
+            `;
+
+            setupRecording();
+            document.getElementById('save-written').addEventListener('click', () => {
+                const text = document.getElementById('written-reflection').value;
+                if (text.trim()) {
+                    addEntry(text, 'written');
+                    document.getElementById('written-reflection').value = '';
+                    document.getElementById('save-written').disabled = false;
+                }
+            });
+        }
+
+        // Vista: Historial
+        function renderArchive() {
+            const container = document.getElementById('content-container');
+            container.innerHTML = `
+                <div class="space-y-4">
+                    <h2 class="text-2xl font-bold text-teal-400">Historial</h2>
+                    <span class="bg-gray-700 px-2 py-1 rounded text-xs">Total: ${allEntries.length}</span>
+                    <div id="entries-list" class="space-y-4"></div>
+                </div>
+            `;
+
+            const list = document.getElementById('entries-list');
+            if (allEntries.length === 0) {
+                list.innerHTML = '<p class="text-center text-gray-400 py-8">No hay entradas</p>';
+                return;
+            }
+
+            allEntries.forEach((entry, i) => {
+                const div = document.createElement('div');
+                div.className = 'bg-[#1e2730] p-4 rounded-xl space-y-2';
+                div.innerHTML = `
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-sm text-gray-400">${entry.dateStr} ${entry.timeStr}</p>
+                            <p class="text-xs text-gray-500">${entry.type === 'voice' ? '🎤 Voz' : '📝 Escrito'}</p>
+                        </div>
+                        <button class="text-red-400 text-xs px-2 py-1 rounded bg-[#0d1117]" onclick="deleteEntry(${i})">X</button>
+                    </div>
+                    <textarea class="w-full p-2 bg-[#0d1117] border border-transparent rounded text-gray-300 text-sm resize-none" rows="3">${entry.text}</textarea>
+                `;
+                list.appendChild(div);
+            });
+        }
+
+        // Vista: Exportar
+        function renderExport() {
+            const container = document.getElementById('content-container');
+            container.innerHTML = `
+                <div class="space-y-4">
+                    <h2 class="text-2xl font-bold text-teal-400">Exportar Datos</h2>
+                    
+                    <button id="export-json" class="w-full py-3 bg-blue-600 rounded-lg text-white font-bold hover:bg-blue-700">
+                        📥 Descargar JSON
+                    </button>
+                    
+                    <button id="export-txt" class="w-full py-3 bg-green-600 rounded-lg text-white font-bold hover:bg-green-700">
+                        📄 Descargar TXT
+                    </button>
+
+                    <hr class="my-4 border-gray-700">
+
+                    <h3 class="text-lg font-bold text-yellow-400">Importar Datos</h3>
+                    <input type="file" id="import-file" accept=".json" class="w-full p-2 bg-[#1e2730] border border-gray-700 rounded text-gray-200 text-sm" />
+                    <button id="import-btn" class="w-full py-2 bg-purple-600 rounded-lg text-white font-bold hover:bg-purple-700">Importar</button>
+                </div>
+            `;
+
+            document.getElementById('export-json').addEventListener('click', exportJSON);
+            document.getElementById('export-txt').addEventListener('click', exportTXT);
+            document.getElementById('import-btn').addEventListener('click', importFile);
+        }
+
+        // Funciones de entrada
+        function addEntry(text, type = 'written') {
+            const now = new Date();
+            const entry = {
+                id: Date.now().toString(),
+                text: text,
+                type: type,
+                timestamp: now.getTime(),
+                dateStr: now.toLocaleDateString('es-ES'),
+                timeStr: now.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })
+            };
+            allEntries.unshift(entry);
+            saveEntries();
+            updateUI();
+            showMessage('✅ Guardado correctamente', 'success');
+        }
+
+        function deleteEntry(index) {
+            if (confirm('¿Eliminar esta entrada?')) {
+                allEntries.splice(index, 1);
+                saveEntries();
+                updateUI();
+                renderArchive();
+                showMessage('✅ Eliminado', 'success');
+            }
+        }
+
+        // Grabación de voz
+        function setupRecording() {
+            const button = document.getElementById('start-recording');
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            
+            if (!SpeechRecognition) {
+                button.disabled = true;
+                showMessage('❌ Tu navegador no soporta reconocimiento de voz', 'error');
+                return;
+            }
+
+            recognition = new SpeechRecognition();
+            recognition.continuous = true;
+            recognition.lang = 'es-ES';
+            let transcript = '';
+
+            recognition.onstart = () => {
+                isRecording = true;
+                button.classList.remove('bg-teal-600');
+                button.classList.add('bg-red-600');
+            };
+
+            recognition.onresult = (event) => {
+                for (let i = event.resultIndex; i < event.results.length; i++) {
+                    if (event.results[i].isFinal) {
+                        transcript += event.results[i][0].transcript + ' ';
+                    }
+                }
+            };
+
+            recognition.onend = () => {
+                isRecording = false;
+                button.classList.remove('bg-red-600');
+                button.classList.add('bg-teal-600');
+                if (transcript.trim()) {
+                    addEntry(transcript.trim(), 'voice');
+                }
+                transcript = '';
+            };
+
+            button.addEventListener('click', () => {
+                if (isRecording) {
+                    recognition.stop();
+                } else {
+                    transcript = '';
+                    recognition.start();
+                }
+            });
+        }
+
+        // Exportar
+        function exportJSON() {
+            const data = JSON.stringify(allEntries, null, 2);
+            const blob = new Blob([data], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `diario-${Date.now()}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showMessage('✅ JSON descargado', 'success');
+        }
+
+        function exportTXT() {
+            let txt = 'DIARIO ESPIRITUAL\n' + '='.repeat(50) + '\n\n';
+            allEntries.forEach((e, i) => {
+                txt += `--- Entrada ${i + 1} ---\n`;
+                txt += `Fecha: ${e.dateStr} ${e.timeStr}\n`;
+                txt += `Tipo: ${e.type === 'voice' ? 'Voz' : 'Escrito'}\n\n`;
+                txt += e.text + '\n\n';
+            });
+            const blob = new Blob([txt], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `diario-${Date.now()}.txt`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showMessage('✅ TXT descargado', 'success');
+        }
+
+        function importFile() {
+            const file = document.getElementById('import-file').files[0];
+            if (!file) {
+                showMessage('Selecciona un archivo', 'error');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    if (Array.isArray(data)) {
+                        allEntries = [...data, ...allEntries];
+                        saveEntries();
+                        updateUI();
+                        showMessage(`✅ ${data.length} entradas importadas`, 'success');
+                        renderArchive();
+                    }
+                } catch {
+                    showMessage('❌ Error al importar', 'error');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        // Mensajes
+        function showMessage(msg, type = 'info') {
+            const container = document.getElementById('message-container');
+            const color = type === 'success' ? 'bg-green-600' : type === 'error' ? 'bg-red-600' : 'bg-blue-600';
+            const div = document.createElement('div');
+            div.className = `p-3 rounded-xl shadow-lg mb-2 text-white font-medium ${color}`;
+            div.textContent = msg;
+            container.appendChild(div);
+            setTimeout(() => div.remove(), 3000);
+        }
+    </script>
+</body>
+</html>

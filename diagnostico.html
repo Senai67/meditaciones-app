@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Diagnóstico - Meditaciones App</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0d1117 0%, #161b22 100%);
+            color: #c9d1d9;
+            padding: 20px;
+            min-height: 100vh;
+        }
+        .container { max-width: 900px; margin: 0 auto; }
+        h1 { color: #58a6ff; margin-bottom: 30px; text-align: center; }
+        .section {
+            background: #0d1117;
+            border: 1px solid #30363d;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        .section h2 {
+            color: #79c0ff;
+            font-size: 1.2em;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+        }
+        .status-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.85em;
+            margin-left: 10px;
+            font-weight: bold;
+        }
+        .status-ok { background: #238636; color: white; }
+        .status-warning { background: #d29922; color: white; }
+        .status-error { background: #da3633; color: white; }
+        .data-box {
+            background: #161b22;
+            border: 1px solid #30363d;
+            border-radius: 6px;
+            padding: 15px;
+            margin: 10px 0;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9em;
+            max-height: 300px;
+            overflow-y: auto;
+            color: #79c0ff;
+        }
+        .button-group {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-top: 15px;
+        }
+        button {
+            padding: 10px 20px;
+            border: 1px solid #30363d;
+            border-radius: 6px;
+            background: #238636;
+            color: white;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s;
+        }
+        button:hover { background: #2ea043; }
+        button.secondary {
+            background: #1f6feb;
+        }
+        button.secondary:hover {
+            background: #388bfd;
+        }
+        button.danger {
+            background: #da3633;
+        }
+        button.danger:hover {
+            background: #f85149;
+        }
+        .info {
+            background: #0d3c26;
+            border-left: 4px solid #238636;
+            padding: 12px;
+            border-radius: 4px;
+            margin: 10px 0;
+        }
+        .warning {
+            background: #5d2d0d;
+            border-left: 4px solid #d29922;
+            padding: 12px;
+            border-radius: 4px;
+            margin: 10px 0;
+        }
+        .entry-count {
+            font-size: 2em;
+            color: #79c0ff;
+            font-weight: bold;
+            text-align: center;
+            padding: 20px;
+        }
+        .controls { margin: 15px 0; }
+        label { display: block; margin-bottom: 5px; }
+        input[type="file"] { padding: 8px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔍 Diagnóstico de Datos - Diario Espiritual</h1>
+
+        <div class="section">
+            <h2>📊 Estado General <span class="status-badge" id="general-status">Verificando...</span></h2>
+            <div id="general-info"></div>
+        </div>
+
+        <div class="section">
+            <h2>💾 Almacenamiento Local (localStorage)</h2>
+            <div id="local-storage-status"></div>
+            <div id="local-entries"></div>
+            <div class="button-group">
+                <button onclick="exportLocalData()">📥 Descargar Datos Locales</button>
+                <button class="secondary" onclick="reloadAppData()">🔄 Recargar Datos</button>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2>🌐 Conexión a Firebase</h2>
+            <div id="firebase-status"></div>
+            <div id="firebase-error"></div>
+        </div>
+
+        <div class="section">
+            <h2>🛠️ Herramientas</h2>
+            <div class="button-group">
+                <button onclick="openDevTools()">📟 Abrir DevTools (F12)</button>
+                <button class="secondary" onclick="goToApp()">🔙 Ir a la App Principal</button>
+                <button onclick="clearAllData()">⚠️ Limpiar TODO (CUIDADO!)</button>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2>📤 Importar Datos</h2>
+            <div class="controls">
+                <label>Selecciona un archivo JSON exportado:</label>
+                <input type="file" id="import-file" accept=".json">
+                <button onclick="importData()" style="margin-top: 10px;">📤 Importar</button>
+            </div>
+        </div>
+
+        <div class="section info">
+            <strong>💡 Consejo:</strong> Si ves "0 entradas", tus datos pueden estar en otro navegador. Intenta en Chrome, Firefox o Edge.
+        </div>
+    </div>
+
+    <script>
+        function formatDate(timestamp) {
+            return new Date(timestamp).toLocaleString('es-ES');
+        }
+
+        function checkStatus() {
+            // Verificar localStorage
+            try {
+                const data = localStorage.getItem('meditation_entries');
+                const entries = data ? JSON.parse(data) : [];
+                const entryCount = entries.length;
+
+                // Mostrar estado general
+                let generalHTML = `<div class="info">✅ Datos encontrados: <strong>${entryCount} meditaciones</strong></div>`;
+                if (entryCount === 0) {
+                    generalHTML = `<div class="warning">⚠️ No se encontraron datos en este navegador</div>`;
+                }
+                document.getElementById('general-info').innerHTML = generalHTML;
+
+                // Status badge
+                const badge = document.getElementById('general-status');
+                badge.textContent = entryCount > 0 ? 'DATOS OK' : 'SIN DATOS';
+                badge.className = entryCount > 0 ? 'status-badge status-ok' : 'status-badge status-warning';
+
+                // Mostrar detalles de localStorage
+                let localHTML = `<div class="entry-count">${entryCount}</div>`;
+                if (entryCount > 0) {
+                    localHTML += `<p style="text-align: center; margin-bottom: 15px;">Última entrada: <strong>${formatDate(entries[0].timestamp)}</strong></p>`;
+                    localHTML += `<div class="data-box">`;
+                    entries.forEach((entry, i) => {
+                        const preview = entry.text.substring(0, 50) + (entry.text.length > 50 ? '...' : '');
+                        localHTML += `<div style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid #30363d;">
+                            <strong>#${i + 1}</strong> - ${entry.dateStr} ${entry.timeStr} (${entry.type})<br>
+                            "${preview}"
+                        </div>`;
+                    });
+                    localHTML += `</div>`;
+                } else {
+                    localHTML += `<p style="text-align: center; color: #8b949e;">No hay meditaciones guardadas localmente</p>`;
+                }
+                document.getElementById('local-entries').innerHTML = localHTML;
+                document.getElementById('local-storage-status').innerHTML = '<div class="info">✅ localStorage disponible</div>';
+
+                // Verificar Firebase
+                checkFirebase();
+            } catch (error) {
+                document.getElementById('local-storage-status').innerHTML = `<div class="warning">❌ Error: ${error.message}</div>`;
+                document.getElementById('general-status').textContent = 'ERROR';
+            }
+        }
+
+        function checkFirebase() {
+            let firebaseHTML = '<div class="info">🔄 Verificando conexión...</div>';
+            try {
+                // Comprobar si Firebase está inicializado
+                if (typeof firebase !== 'undefined') {
+                    firebaseHTML = '<div class="info">✅ Firebase cargado correctamente</div>';
+                } else {
+                    firebaseHTML = '<div class="warning">❌ Firebase no disponible</div>';
+                }
+            } catch (e) {
+                firebaseHTML = `<div class="warning">⚠️ Error al verificar Firebase: ${e.message}</div>`;
+            }
+            document.getElementById('firebase-status').innerHTML = firebaseHTML;
+        }
+
+        function exportLocalData() {
+            try {
+                const data = localStorage.getItem('meditation_entries');
+                if (!data) {
+                    alert('No hay datos para exportar');
+                    return;
+                }
+                const blob = new Blob([data], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `backup-meditaciones-${Date.now()}.json`;
+                a.click();
+                URL.revokeObjectURL(url);
+            } catch (error) {
+                alert('Error al exportar: ' + error.message);
+            }
+        }
+
+        function importData() {
+            const file = document.getElementById('import-file').files[0];
+            if (!file) {
+                alert('Selecciona un archivo');
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const imported = JSON.parse(e.target.result);
+                    localStorage.setItem('meditation_entries', JSON.stringify(imported));
+                    alert(`✅ ${imported.length} entradas importadas correctamente`);
+                    checkStatus();
+                } catch (error) {
+                    alert('Error al importar: El archivo no es válido');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function reloadAppData() {
+            location.reload();
+        }
+
+        function goToApp() {
+            window.location.href = 'meditacionesAPP.html';
+        }
+
+        function openDevTools() {
+            alert('Presiona F12 para abrir DevTools.\nVe a Application → Local Storage para ver los datos.');
+        }
+
+        function clearAllData() {
+            if (confirm('⚠️ ADVERTENCIA: Esto eliminará TODOS los datos locales.\n¿Estás seguro?')) {
+                if (confirm('¿TOTALMENTE seguro? ⚠️')) {
+                    localStorage.removeItem('meditation_entries');
+                    alert('Datos eliminados. Recargando...');
+                    location.reload();
+                }
+            }
+        }
+
+        // Ejecutar verificación al cargar
+        checkStatus();
+        setInterval(checkStatus, 5000); // Verificar cada 5 segundos
+    </script>
+</body>
+</html>
